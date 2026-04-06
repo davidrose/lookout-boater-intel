@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Boater Intelligence Database | LOOKOUT</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root {
+    --bg-primary: #0a0e17;
+    --bg-secondary: #111827;
+    --bg-card: #1a2332;
+    --bg-hover: #1f2d40;
+    --border: #2a3a4e;
+    --text-primary: #e2e8f0;
+    --text-secondary: #94a3b8;
+    --text-muted: #64748b;
+    --accent: #3b82f6;
+    --accent-hover: #60a5fa;
+    --green: #10b981;
+    --yellow: #f59e0b;
+    --red: #ef4444;
+    --orange: #f97316;
+    --purple: #8b5cf6;
+    --cyan: #06b6d4;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    min-height: 100vh;
+}
+
+.header {
+    background: linear-gradient(135deg, #0f1729 0%, #1a2744 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.back-btn {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+    padding: 8px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+    text-decoration: none;
+    transition: all 0.2s;
+}
+.back-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+
+.header h1 {
+    font-size: 22px;
+    font-weight: 700;
+    background: linear-gradient(135deg, #60a5fa, #a78bfa);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.header .subtitle {
+    color: var(--text-muted);
+    font-size: 13px;
+    margin-left: auto;
+}
+
+.container { max-width: 1600px; margin: 0 auto; padding: 20px 24px; }
+
+/* KPI Cards */
+.kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.kpi-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    text-align: center;
+    transition: transform 0.2s;
+}
+.kpi-card:hover { transform: translateY(-2px); }
+
+.kpi-value {
+    font-size: 32px;
+    font-weight: 700;
+    margin-bottom: 4px;
+}
+.kpi-label { color: var(--text-muted); font-size: 12px; text-transform: uppercase; letter-spacing: 1px; }
+
+.kpi-card.blue .kpi-value { color: var(--accent); }
+.kpi-card.green .kpi-value { color: var(--green); }
+.kpi-card.yellow .kpi-value { color: var(--yellow); }
+.kpi-card.red .kpi-value { color: var(--red); }
+.kpi-card.purple .kpi-value { color: var(--purple); }
+.kpi-card.cyan .kpi-value { color: var(--cyan); }
+
+/* Controls */
+.controls {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 20px;
+    margin-bottom: 20px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+}
+
+.search-box {
+    flex: 1;
+    min-width: 250px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 14px;
+    color: var(--text-primary);
+    font-size: 14px;
+    outline: none;
+}
+.search-box:focus { border-color: var(--accent); }
+.search-box::placeholder { color: var(--text-muted); }
+
+select {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 14px;
+    color: var(--text-primary);
+    font-size: 13px;
+    cursor: pointer;
+    outline: none;
+    min-width: 140px;
+}
+select:focus { border-color: var(--accent); }
+
+.btn {
+    padding: 10px 18px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    transition: all 0.2s;
+}
+
+.btn-primary { background: var(--accent); color: white; border-color: var(--accent); }
+.btn-primary:hover { background: var(--accent-hover); }
+.btn-secondary { background: var(--bg-secondary); color: var(--text-secondary); }
+.btn-secondary:hover { background: var(--bg-hover); color: var(--text-primary); }
+.btn-active { background: var(--accent); color: white; border-color: var(--accent); }
+
+.view-toggle { display: flex; gap: 4px; }
+.view-toggle .btn { padding: 8px 14px; }
+
+/* Results info */
+.results-info {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    padding: 0 4px;
+}
+.results-count { color: var(--text-muted); font-size: 13px; }
+
+/* Table */
+.table-wrapper {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+table { width: 100%; border-collapse: collapse; }
+
+th {
+    background: var(--bg-secondary);
+    padding: 12px 14px;
+    text-align: left;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+}
+th:hover { color: var(--text-secondary); }
+th .sort-arrow { margin-left: 4px; opacity: 0.5; }
+
+td {
+    padding: 12px 14px;
+    font-size: 13px;
+    border-bottom: 1px solid rgba(42, 58, 78, 0.5);
+    vertical-align: top;
+}
+
+tr:hover td { background: var(--bg-hover); }
+tr.expanded td { background: rgba(59, 130, 246, 0.05); }
+
+.name-cell { font-weight: 600; color: var(--text-primary); }
+.name-cell .reddit { color: var(--orange); font-size: 11px; display: block; }
+
+.boat-cell .make { font-weight: 600; }
+.boat-cell .details { color: var(--text-muted); font-size: 12px; }
+
+.location-cell { color: var(--text-secondary); }
+
+.elec-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.elec-tag {
+    background: rgba(59, 130, 246, 0.15);
+    color: var(--accent);
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 11px;
+    white-space: nowrap;
+}
+.elec-tag.flir { background: rgba(239, 68, 68, 0.15); color: var(--red); }
+.elec-tag.starlink { background: rgba(139, 92, 246, 0.15); color: var(--purple); }
+
+.score-badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 600;
+}
+.tier-HOT { background: rgba(239, 68, 68, 0.15); color: var(--red); }
+.tier-WARM { background: rgba(245, 158, 11, 0.15); color: var(--yellow); }
+.tier-COOL { background: rgba(6, 182, 212, 0.15); color: var(--cyan); }
+.tier-COLD { background: rgba(100, 116, 139, 0.15); color: var(--text-muted); }
+
+.source-tag {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: rgba(16, 185, 129, 0.15);
+    color: var(--green);
+}
+
+.priority-badge {
+    display: inline-block;
+    background: rgba(249, 115, 22, 0.2);
+    color: var(--orange);
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 10px;
+    font-weight: 600;
+    margin-top: 2px;
+}
+
+.expand-btn {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 16px;
+    padding: 4px;
+    transition: transform 0.2s;
+}
+.expand-btn.open { transform: rotate(90deg); }
+
+/* Expanded row detail */
+.detail-row td {
+    background: rgba(26, 35, 50, 0.8);
+    padding: 0;
+}
+
+.detail-content {
+    padding: 16px 20px;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 16px;
+}
+
+.detail-section h4 {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--border);
+}
+
+.detail-section .field {
+    margin-bottom: 6px;
+    font-size: 13px;
+}
+.detail-section .field-label { color: var(--text-muted); display: inline-block; min-width: 100px; }
+.detail-section .field-value { color: var(--text-primary); }
+
+.post-item {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px;
+    margin-bottom: 8px;
+    font-size: 12px;
+}
+.post-item .post-meta {
+    color: var(--text-muted);
+    font-size: 11px;
+    margin-bottom: 4px;
+}
+.post-item .post-text { color: var(--text-secondary); line-height: 1.4; }
+.post-item a { color: var(--accent); text-decoration: none; }
+.post-item a:hover { text-decoration: underline; }
+
+/* Map view */
+#map-container {
+    display: none;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    margin-bottom: 20px;
+}
+#map { height: 500px; }
+
+/* Pagination */
+.pagination {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    padding: 16px;
+}
+.pagination .btn { padding: 8px 14px; }
+.pagination .page-info { color: var(--text-muted); font-size: 13px; }
+
+/* Export modal */
+.modal-overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.6);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+}
+.modal-overlay.show { display: flex; }
+
+.modal {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    max-width: 400px;
+    width: 90%;
+}
+.modal h3 { margin-bottom: 16px; }
+.modal .btn { width: 100%; margin-bottom: 8px; text-align: center; }
+
+@media (max-width: 768px) {
+    .detail-content { grid-template-columns: 1fr; }
+    .controls { flex-direction: column; }
+    .search-box { min-width: 100%; }
+}
+</style>
+</head>
+<body>
+
+<!-- Password Gate -->
+<div id="passwordGate" style="display:flex;align-items:center;justify-content:center;height:100vh;background:var(--bg-primary);">
+  <div style="text-align:center;background:var(--bg-card);padding:48px;border-radius:16px;border:1px solid var(--border);max-width:400px;width:90%;">
+    <h2 style="color:var(--text-primary);margin-bottom:8px;font-size:24px;">LOOKOUT</h2>
+    <p style="color:var(--text-secondary);margin-bottom:24px;font-size:14px;">Boater Intelligence Database</p>
+    <input id="pwInput" type="password" placeholder="Enter password"
+      style="width:100%;padding:12px 16px;border-radius:8px;border:1px solid var(--border);background:var(--bg-secondary);color:var(--text-primary);font-size:16px;margin-bottom:16px;outline:none;"
+      onkeydown="if(event.key==='Enter')checkPw()">
+    <button onclick="checkPw()" style="width:100%;padding:12px;border-radius:8px;border:none;background:var(--accent);color:white;font-size:16px;cursor:pointer;font-weight:600;">Enter</button>
+    <p id="pwError" style="color:var(--red);margin-top:12px;font-size:13px;display:none;">Incorrect password</p>
+  </div>
+</div>
+<script>
+function checkPw(){
+  if(document.getElementById('pwInput').value==='lookout'){
+    document.getElementById('passwordGate').style.display='none';
+    document.getElementById('mainContent').style.display='block';
+    sessionStorage.setItem('lookout_auth','1');
+  } else {
+    document.getElementById('pwError').style.display='block';
+  }
+}
+if(sessionStorage.getItem('lookout_auth')==='1'){
+  document.addEventListener('DOMContentLoaded',function(){
+    document.getElementById('passwordGate').style.display='none';
+    document.getElementById('mainContent').style.display='block';
+  });
+}
+</script>
+
+<div id="mainContent" style="display:none;">
+<div class="header">
+    <a href="index.html" class="back-btn">Back</a>
+    <h1>Boater Intelligence Database</h1>
+    <span class="subtitle" id="lastUpdated"></span>
+</div>
+
+<div class="container">
+    <!-- KPI Cards -->
+    <div class="kpi-grid">
+        <div class="kpi-card blue">
+            <div class="kpi-value" id="kpi-total">--</div>
+            <div class="kpi-label">Total Boaters</div>
+        </div>
+        <div class="kpi-card green">
+            <div class="kpi-value" id="kpi-vessels">--</div>
+            <div class="kpi-label">Vessels Identified</div>
+        </div>
+        <div class="kpi-card red">
+            <div class="kpi-value" id="kpi-flir">--</div>
+            <div class="kpi-label">FLIR Owners</div>
+        </div>
+        <div class="kpi-card yellow">
+            <div class="kpi-value" id="kpi-hp">--</div>
+            <div class="kpi-label">High-Priority Leads</div>
+        </div>
+        <div class="kpi-card purple">
+            <div class="kpi-value" id="kpi-hot">--</div>
+            <div class="kpi-label">HOT Tier</div>
+        </div>
+        <div class="kpi-card cyan">
+            <div class="kpi-value" id="kpi-warm">--</div>
+            <div class="kpi-label">WARM Tier</div>
+        </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls">
+        <input type="text" class="search-box" id="searchBox" placeholder="Search by name, username, boat, location...">
+        <select id="filterSource"><option value="">All Sources</option></select>
+        <select id="filterState"><option value="">All States</option></select>
+        <select id="filterBrand"><option value="">All Brands</option></select>
+        <select id="filterTier">
+            <option value="">All Tiers</option>
+            <option value="HOT">HOT</option>
+            <option value="WARM">WARM</option>
+            <option value="COOL">COOL</option>
+            <option value="COLD">COLD</option>
+        </select>
+        <select id="filterElectronics">
+            <option value="">All Electronics</option>
+            <option value="flir">Has FLIR</option>
+            <option value="starlink">Has Starlink</option>
+            <option value="garmin">Garmin MFD</option>
+            <option value="simrad">Simrad MFD</option>
+            <option value="raymarine">Raymarine MFD</option>
+        </select>
+        <div class="view-toggle">
+            <button class="btn btn-active" id="tableViewBtn" onclick="setView('table')">Table</button>
+            <button class="btn btn-secondary" id="mapViewBtn" onclick="setView('map')">Map</button>
+        </div>
+        <button class="btn btn-primary" onclick="showExportModal()">Export</button>
+    </div>
+
+    <!-- Results info -->
+    <div class="results-info">
+        <span class="results-count" id="resultsCount"></span>
+        <span class="results-count" id="pageInfo"></span>
+    </div>
+
+    <!-- Map View -->
+    <div id="map-container"><div id="map"></div></div>
+
+    <!-- Table View -->
+    <div class="table-wrapper" id="tableContainer">
+        <table>
+            <thead>
+                <tr>
+                    <th style="width:30px"></th>
+                    <th onclick="sortBy('name')">Name <span class="sort-arrow">&#9650;</span></th>
+                    <th onclick="sortBy('company')">Company <span class="sort-arrow">&#9650;</span></th>
+                    <th onclick="sortBy('boat_brand')">Brand <span class="sort-arrow">&#9650;</span></th>
+                    <th onclick="sortBy('boat_model')">Model <span class="sort-arrow">&#9650;</span></th>
+                    <th onclick="sortBy('boat_size_feet')">Length <span class="sort-arrow">&#9650;</span></th>
+                    <th onclick="sortBy('estimated_value')">Est. Value <span class="sort-arrow">&#9650;</span></th>
+                    <th onclick="sortBy('state')">Location <span class="sort-arrow">&#9650;</span></th>
+                    <th onclick="sortBy('electronics')">Electronics <span class="sort-arrow">&#9650;</span></th>
+                    <th onclick="sortBy('total_score')" style="width:80px">Score <span class="sort-arrow">&#9650;</span></th>
+                    <th onclick="sortBy('source')">Source <span class="sort-arrow">&#9650;</span></th>
+                    <th onclick="sortBy('contacted_by')">Last Contact <span class="sort-arrow">&#9650;</span></th>
+                </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+        </table>
+    </div>
+
+    <!-- Pagination -->
+    <div class="pagination">
+        <button class="btn btn-secondary" onclick="prevPage()">Prev</button>
+        <span class="page-info" id="paginationInfo"></span>
+        <button class="btn btn-secondary" onclick="nextPage()">Next</button>
+    </div>
+</div>
+
+<!-- Export Modal -->
+<div class="modal-overlay" id="exportModal">
+    <div class="modal">
+        <h3>Export Data</h3>
+        <button class="btn btn-primary" onclick="exportCSV()">Export as CSV</button>
+        <button class="btn btn-secondary" onclick="exportJSON()">Export as JSON</button>
+        <button class="btn btn-secondary" onclick="closeExportModal()">Cancel</button>
+    </div>
+</div>
+
+<script src="boater_intel_data.js"></script>
+<script>
+// State
+let currentView = 'table';
+let filteredData = [];
+let currentPage = 1;
+const PAGE_SIZE = 250;
+let sortField = 'total_score';
+let sortDir = -1;
+let expandedRow = null;
+let map = null;
+let markers = [];
+
+// State coordinates for map
+const STATE_COORDS = {
+    'AL':[32.8,-86.8],'AK':[64.2,-152.5],'AZ':[34.0,-111.1],'AR':[35.2,-91.8],
+    'CA':[36.8,-119.4],'CO':[39.1,-105.4],'CT':[41.6,-72.7],'DE':[38.9,-75.5],
+    'FL':[27.6,-81.5],'GA':[32.2,-83.4],'HI':[19.9,-155.6],'ID':[44.1,-114.7],
+    'IL':[40.6,-89.4],'IN':[40.3,-86.1],'IA':[41.9,-93.1],'KS':[39.0,-98.5],
+    'KY':[37.8,-84.3],'LA':[30.9,-91.9],'ME':[45.3,-69.4],'MD':[39.0,-76.6],
+    'MA':[42.4,-71.4],'MI':[44.3,-84.5],'MN':[46.7,-94.7],'MS':[32.3,-89.4],
+    'MO':[37.9,-91.8],'MT':[46.9,-110.4],'NE':[41.5,-99.9],'NV':[38.8,-116.4],
+    'NH':[43.2,-71.6],'NJ':[40.1,-74.5],'NM':[34.1,-105.9],'NY':[43.3,-74.5],
+    'NC':[35.8,-79.0],'ND':[47.5,-101.0],'OH':[40.4,-82.9],'OK':[35.0,-97.1],
+    'OR':[43.8,-120.6],'PA':[41.2,-77.2],'RI':[41.6,-71.5],'SC':[33.8,-81.2],
+    'SD':[43.9,-99.4],'TN':[35.5,-86.0],'TX':[31.9,-99.9],'UT':[39.3,-111.1],
+    'VT':[44.0,-72.7],'VA':[37.4,-78.2],'WA':[47.8,-120.7],'WV':[38.6,-80.5],
+    'WI':[43.8,-88.8],'WY':[43.1,-107.6]
+};
+
+function init() {
+    if (typeof BOATER_DATA === 'undefined' || !BOATER_DATA.boaters) {
+        document.getElementById('tableBody').innerHTML = '<tr><td colspan="11" style="text-align:center;padding:40px;color:var(--text-muted)">No data loaded. Ensure boater_intel_data.js is present.</td></tr>';
+        return;
+    }
+
+    const boaters = BOATER_DATA.boaters;
+
+    // Calculate KPIs
+    const sources = new Set();
+    const states = new Set();
+    const brands = new Set();
+    let hotCount = 0, warmCount = 0;
+    let vesselCount = 0;
+
+    boaters.forEach(b => {
+        if (b.source) sources.add(b.source);
+        if (b.state) states.add(b.state);
+        if (b.boat_brand) brands.add(b.boat_brand);
+        if (b.tier === 'HOT') hotCount++;
+        if (b.tier === 'WARM') warmCount++;
+        if (b.boat_brand || b.boat_model) vesselCount++;
+    });
+
+    // Set KPIs
+    document.getElementById('kpi-total').textContent = boaters.length.toLocaleString();
+    document.getElementById('kpi-vessels').textContent = vesselCount.toLocaleString();
+    document.getElementById('kpi-flir').textContent = '0';
+    document.getElementById('kpi-hp').textContent = boaters.filter(b => (b.notes || '').includes('HIGH PRIORITY')).length.toLocaleString();
+    document.getElementById('kpi-hot').textContent = hotCount.toLocaleString();
+    document.getElementById('kpi-warm').textContent = warmCount.toLocaleString();
+
+    // Populate filters
+    populateSelect('filterSource', Array.from(sources).sort());
+    populateSelect('filterState', Array.from(states).sort());
+    populateSelect('filterBrand', Array.from(brands).sort());
+
+    // Event listeners
+    document.getElementById('searchBox').addEventListener('input', debounce(applyFilters, 300));
+    document.getElementById('filterSource').addEventListener('change', applyFilters);
+    document.getElementById('filterState').addEventListener('change', applyFilters);
+    document.getElementById('filterBrand').addEventListener('change', applyFilters);
+    document.getElementById('filterTier').addEventListener('change', applyFilters);
+    document.getElementById('filterElectronics').addEventListener('change', applyFilters);
+
+    applyFilters();
+}
+
+function populateSelect(id, options) {
+    const sel = document.getElementById(id);
+    const first = sel.options[0].textContent;
+    options.forEach(opt => {
+        if (opt) {
+            const o = document.createElement('option');
+            o.value = opt;
+            o.textContent = opt;
+            sel.appendChild(o);
+        }
+    });
+}
+
+function applyFilters() {
+    const search = document.getElementById('searchBox').value.toLowerCase();
+    const source = document.getElementById('filterSource').value;
+    const state = document.getElementById('filterState').value;
+    const brand = document.getElementById('filterBrand').value;
+    const tier = document.getElementById('filterTier').value;
+    const elec = document.getElementById('filterElectronics').value;
+
+    filteredData = BOATER_DATA.boaters.filter(b => {
+        if (search) {
+            const hay = `${b.name} ${b.reddit_username} ${b.boat_brand} ${b.boat_model} ${b.state} ${b.city} ${b.notes} ${b.email}`.toLowerCase();
+            if (!hay.includes(search)) return false;
+        }
+        if (source && b.source !== source) return false;
+        if (state && b.state !== state) return false;
+        if (brand && b.boat_brand !== brand) return false;
+        if (tier && (b.tier||"") !== tier) return false;
+        if (elec) {
+            const en = (b.electronics_notes || '').toLowerCase();
+            const mfd = ((b.mfd_brand||"") || '').toLowerCase();
+            if (elec === 'flir' && !(b.has_flir||false)) return false;
+            if (elec === 'starlink' && !(b.has_starlink||false)) return false;
+            if (elec === 'garmin' && mfd !== 'garmin') return false;
+            if (elec === 'simrad' && mfd !== 'simrad') return false;
+            if (elec === 'raymarine' && mfd !== 'raymarine') return false;
+        }
+        return true;
+    });
+
+    // Sort
+    filteredData.sort((a, b) => {
+        let va = a[sortField] || '';
+        let vb = b[sortField] || '';
+        if (typeof va === 'number' && typeof vb === 'number') return (va - vb) * sortDir;
+        return String(va).localeCompare(String(vb)) * sortDir;
+    });
+
+    currentPage = 1;
+    renderTable();
+    updateResultsCount();
+
+    if (currentView === 'map') renderMap();
+}
+
+function sortBy(field) {
+    if (sortField === field) {
+        sortDir *= -1;
+    } else {
+        sortField = field;
+        sortDir = field === 'total_score' ? -1 : 1;
+    }
+    applyFilters();
+}
+
+function renderTable() {
+    const tbody = document.getElementById('tableBody');
+    const start = (currentPage - 1) * PAGE_SIZE;
+    const end = Math.min(start + PAGE_SIZE, filteredData.length);
+    const pageData = filteredData.slice(start, end);
+
+    let html = '';
+    pageData.forEach((b, i) => {
+        const idx = start + i;
+        const isHP = (b.notes || '').includes('HIGH PRIORITY');
+        const displayName = b.name || b.reddit_username || 'Unknown';
+
+        // Company styling - marine companies get a chip
+        let companyHtml = b.company || '<span style="color:#334155;">--</span>';
+        if (b.company && b.is_marine_company) {
+            companyHtml = `<span style="background:#fff;color:#000;padding:2px 6px;border-radius:4px;font-size:10px;font-weight:600;border:1px solid #e2e8f0;">${b.company}</span>`;
+        }
+
+        // Format estimated value
+        let valueHtml = '--';
+        let valueColor = '#64748b';
+        if (b.estimated_value) {
+            let valueText = '';
+            if (b.estimated_value >= 1000000) {
+                valueText = '$' + (b.estimated_value / 1000000).toFixed(1) + 'M';
+                valueColor = '#E8A838';
+            } else if (b.estimated_value >= 500000) {
+                valueText = '$' + (b.estimated_value / 1000).toFixed(0) + 'K';
+                valueColor = '#0ea5e9';
+            } else if (b.estimated_value >= 300000) {
+                valueText = '$' + (b.estimated_value / 1000).toFixed(0) + 'K';
+                valueColor = '#22c55e';
+            } else {
+                valueText = '$' + (b.estimated_value / 1000).toFixed(0) + 'K';
+            }
+            valueHtml = `<span style="color:${valueColor};font-weight:600;">${valueText}</span>`;
+        }
+
+        // Electronics from new field
+        const elecDisplay = b.electronics ? `<span class="elec-tag">${b.electronics}</span>` : '<span style="color:var(--text-muted)">--</span>';
+
+        html += `<tr class="${expandedRow === idx ? 'expanded' : ''}" data-idx="${idx}">
+            <td><button class="expand-btn ${expandedRow === idx ? 'open' : ''}" onclick="toggleExpand(${idx})">&#9656;</button></td>
+            <td class="name-cell">
+                ${displayName}
+                ${isHP ? '<br><span class="priority-badge">TARGET OEM</span>' : ''}
+                <div style="display:flex;gap:4px;margin-top:4px;flex-wrap:wrap;">
+                    ${(b.linkedin||"") ? '<a href="'+(b.linkedin||"")+'" target="_blank" title="LinkedIn" style="display:inline-flex;"><svg width="14" height="14" viewBox="0 0 24 24" fill="#0a66c2"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg></a>' : ''}
+                    ${(b.instagram||"") ? '<a href="https://instagram.com/'+(b.instagram||"").replace('@','')+'" target="_blank" title="Instagram" style="display:inline-flex;"><svg width="14" height="14" viewBox="0 0 24 24" fill="#e4405f"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z"/></svg></a>' : ''}
+                    ${b.reddit_username ? '<a href="https://reddit.com/user/'+b.reddit_username+'" target="_blank" title="Reddit u/'+b.reddit_username+'" style="display:inline-flex;"><svg width="14" height="14" viewBox="0 0 24 24" fill="#ff4500"><path d="M12 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0zm5.01 4.744c.688 0 1.25.561 1.25 1.249a1.25 1.25 0 0 1-2.498.056l-2.597-.547-.8 3.747c1.824.07 3.48.632 4.674 1.488.308-.309.73-.491 1.207-.491.968 0 1.754.786 1.754 1.754 0 .716-.435 1.333-1.01 1.614a3.111 3.111 0 0 1 .042.52c0 2.694-3.13 4.87-7.004 4.87-3.874 0-7.004-2.176-7.004-4.87 0-.183.015-.366.043-.534A1.748 1.748 0 0 1 4.028 12c0-.968.786-1.754 1.754-1.754.463 0 .898.196 1.207.49 1.207-.883 2.878-1.43 4.744-1.487l.885-4.182a.342.342 0 0 1 .14-.197.35.35 0 0 1 .238-.042l2.906.617a1.214 1.214 0 0 1 1.108-.701zM9.25 12C8.561 12 8 12.562 8 13.25c0 .687.561 1.248 1.25 1.248.687 0 1.248-.561 1.248-1.249 0-.688-.561-1.249-1.249-1.249zm5.5 0c-.687 0-1.248.561-1.248 1.25 0 .687.561 1.248 1.249 1.248.688 0 1.249-.561 1.249-1.249 0-.687-.562-1.249-1.25-1.249zm-5.466 3.99a.327.327 0 0 0-.231.094.33.33 0 0 0 0 .463c.842.842 2.484.913 2.961.913.477 0 2.105-.056 2.961-.913a.361.361 0 0 0 .029-.463.33.33 0 0 0-.464 0c-.547.533-1.684.73-2.512.73-.828 0-1.979-.196-2.512-.73a.326.326 0 0 0-.232-.095z"/></svg></a>' : ''}
+                    ${b.email ? '<a href="mailto:'+b.email+'" title="Email '+b.email+'" style="display:inline-flex;"><svg width="14" height="14" viewBox="0 0 24 24" fill="#0ea5e9"><path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg></a>' : ''}
+                    ${b.phone ? '<a href="https://wa.me/'+b.phone.replace(/[^0-9+]/g,'').replace('+','')+'" target="_blank" title="WhatsApp '+b.phone+'" style="display:inline-flex;"><svg width="14" height="14" viewBox="0 0 24 24" fill="#25d366"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg></a>' : ''}
+                </div>
+            </td>
+            <td style="font-size:11px;color:var(--text-muted);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${b.company || ''}">${companyHtml}</td>
+            <td>${b.boat_brand || '--'}</td>
+            <td>${b.boat_model || '--'}</td>
+            <td>${b.boat_size_feet ? b.boat_size_feet + ' ft' : '--'}</td>
+            <td>${valueHtml}</td>
+            <td class="location-cell">${[b.city, b.state].filter(Boolean).join(', ') || '--'}</td>
+            <td>${elecDisplay}</td>
+            <td><span class="score-badge tier-${(b.tier||"") || 'COLD'}">${(b.total_score||0) || 0} ${(b.tier||"") || ''}</span></td>
+            <td><span class="source-tag">${(b.source || '').replace('folk_crm_','CRM:').replace('reddit_','R:')}</span></td>
+            <td>${b.contacted_by ? `<span style="color:#0ea5e9">${b.contacted_by}</span><br><span style="font-size:10px;color:#64748b">${b.last_contacted || ''}</span>` : '--'}</td>
+        </tr>`;
+
+        if (expandedRow === idx) {
+            html += renderDetailRow(b);
+        }
+    });
+
+    tbody.innerHTML = html || '<tr><td colspan="11" style="text-align:center;padding:40px;color:var(--text-muted)">No results found</td></tr>';
+
+    // Pagination info
+    const totalPages = Math.ceil(filteredData.length / PAGE_SIZE);
+    document.getElementById('paginationInfo').textContent = `Page ${currentPage} of ${totalPages || 1}`;
+}
+
+function renderDetailRow(b) {
+    // Get posts for this boater (if available)
+    const posts = (BOATER_DATA.posts && BOATER_DATA.posts.filter(p => p.boater_id === b.id)) || [];
+
+    let postsHtml = '';
+    posts.slice(0, 5).forEach(p => {
+        postsHtml += `<div class="post-item">
+            <div class="post-meta">${p.platform} | ${p.post_date} ${p.post_url ? `| <a href="${p.post_url}" target="_blank">View</a>` : ''}</div>
+            <div class="post-text">${escapeHtml(p.post_text || '').substring(0, 300)}${(p.post_text||'').length > 300 ? '...' : ''}</div>
+        </div>`;
+    });
+    if (posts.length > 5) postsHtml += `<div style="color:var(--text-muted);font-size:12px;">+ ${posts.length - 5} more posts</div>`;
+    if (!postsHtml) postsHtml = '<div style="color:var(--text-muted);font-size:12px;">No social posts linked</div>';
+
+    return `<tr class="detail-row"><td colspan="11"><div class="detail-content">
+        <div class="detail-section">
+            <h4>Contact Info</h4>
+            <div class="field"><span class="field-label">Name:</span> <span class="field-value">${b.name || '--'}</span></div>
+            <div class="field"><span class="field-label">Email:</span> <span class="field-value">${b.email || '--'}</span></div>
+            <div class="field"><span class="field-label">Phone:</span> <span class="field-value">${b.phone || '--'}</span></div>
+            <div class="field"><span class="field-label">Location:</span> <span class="field-value">${[b.city, b.state, b.zip].filter(Boolean).join(', ') || '--'}</span></div>
+            <div class="field"><span class="field-label">LinkedIn:</span> <span class="field-value">${(b.linkedin||"") ? `<a href="${(b.linkedin||"")}" target="_blank" style="color:var(--accent)">${(b.linkedin||"").split('/').pop()}</a>` : '--'}</span></div>
+            <div class="field"><span class="field-label">Reddit:</span> <span class="field-value">${b.reddit_username ? `<a href="https://reddit.com/u/${b.reddit_username}" target="_blank" style="color:var(--orange)">u/${b.reddit_username}</a>` : '--'}</span></div>
+            <div class="field"><span class="field-label">Source:</span> <span class="field-value">${b.source || '--'}</span></div>
+            <div class="field"><span class="field-label">Notes:</span> <span class="field-value">${b.notes || '--'}</span></div>
+        </div>
+        <div class="detail-section">
+            <h4>Vessel & Electronics</h4>
+            <div class="field"><span class="field-label">Make:</span> <span class="field-value">${b.boat_brand || '--'}</span></div>
+            <div class="field"><span class="field-label">Model:</span> <span class="field-value">${b.boat_model || '--'}</span></div>
+            <div class="field"><span class="field-label">Year:</span> <span class="field-value">${b.boat_year || '--'}</span></div>
+            <div class="field"><span class="field-label">Length:</span> <span class="field-value">${b.boat_size_feet ? b.boat_size_feet + ' ft' : '--'}</span></div>
+            <div class="field"><span class="field-label">Home Port:</span> <span class="field-value">${b.home_port || '--'}</span></div>
+            <div class="field"><span class="field-label">Region:</span> <span class="field-value">${b.cruising_region || '--'}</span></div>
+            <div class="field"><span class="field-label">MFD:</span> <span class="field-value">${(b.mfd_brand||"") || '--'}</span></div>
+            <div class="field"><span class="field-label">Electronics:</span> <span class="field-value">${b.electronics_notes || '--'}</span></div>
+            <h4 style="margin-top:12px">Scores</h4>
+            <div class="field"><span class="field-label">Boat Value:</span> <span class="field-value">${b.boat_value_score || 0}/10</span></div>
+            <div class="field"><span class="field-label">Night Boating:</span> <span class="field-value">${b.night_boating_score || 0}/10</span></div>
+            <div class="field"><span class="field-label">Electronics:</span> <span class="field-value">${b.electronics_spend_score || 0}/10</span></div>
+            <div class="field"><span class="field-label">Engagement:</span> <span class="field-value">${b.engagement_score || 0}/10</span></div>
+            <div class="field"><span class="field-label">Social Proof:</span> <span class="field-value">${b.social_proof_score || 0}/10</span></div>
+        </div>
+        <div class="detail-section">
+            <h4>Social Posts (${posts.length})</h4>
+            ${postsHtml}
+        </div>
+    </div></td></tr>`;
+}
+
+function toggleExpand(idx) {
+    expandedRow = expandedRow === idx ? null : idx;
+    renderTable();
+}
+
+function updateResultsCount() {
+    document.getElementById('resultsCount').textContent = `${filteredData.length.toLocaleString()} boaters found`;
+}
+
+function prevPage() {
+    if (currentPage > 1) { currentPage--; renderTable(); }
+}
+function nextPage() {
+    const totalPages = Math.ceil(filteredData.length / PAGE_SIZE);
+    if (currentPage < totalPages) { currentPage++; renderTable(); }
+}
+
+function setView(view) {
+    currentView = view;
+    document.getElementById('tableViewBtn').className = view === 'table' ? 'btn btn-active' : 'btn btn-secondary';
+    document.getElementById('mapViewBtn').className = view === 'map' ? 'btn btn-active' : 'btn btn-secondary';
+    document.getElementById('tableContainer').style.display = view === 'table' ? 'block' : 'none';
+    document.getElementById('map-container').style.display = view === 'map' ? 'block' : 'none';
+
+    if (view === 'map') {
+        if (!map) initMap();
+        renderMap();
+        setTimeout(() => map.invalidateSize(), 100);
+    }
+}
+
+function initMap() {
+    map = L.map('map').setView([37.0, -95.7], 4);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OpenStreetMap &copy; CARTO',
+        maxZoom: 18
+    }).addTo(map);
+}
+
+function renderMap() {
+    if (!map) return;
+    markers.forEach(m => map.removeLayer(m));
+    markers = [];
+
+    // Aggregate by state
+    const stateCounts = {};
+    filteredData.forEach(b => {
+        if (b.state && STATE_COORDS[b.state]) {
+            if (!stateCounts[b.state]) stateCounts[b.state] = { count: 0, hot: 0, names: [] };
+            stateCounts[b.state].count++;
+            if ((b.tier||"") === 'HOT') stateCounts[b.state].hot++;
+            if (stateCounts[b.state].names.length < 5) stateCounts[b.state].names.push(b.name || b.reddit_username || 'Unknown');
+        }
+    });
+
+    Object.entries(stateCounts).forEach(([state, info]) => {
+        const coords = STATE_COORDS[state];
+        if (!coords) return;
+
+        const radius = Math.min(Math.max(info.count * 2, 8), 40);
+        const color = info.hot > 0 ? '#ef4444' : info.count > 10 ? '#f59e0b' : '#3b82f6';
+
+        const circle = L.circleMarker(coords, {
+            radius: radius,
+            fillColor: color,
+            color: color,
+            weight: 1,
+            opacity: 0.8,
+            fillOpacity: 0.4
+        }).addTo(map);
+
+        circle.bindPopup(`<b>${state}</b><br>${info.count} boaters<br>${info.hot} HOT leads<br><small>${info.names.join(', ')}${info.count > 5 ? '...' : ''}</small>`);
+        markers.push(circle);
+    });
+}
+
+function showExportModal() { document.getElementById('exportModal').classList.add('show'); }
+function closeExportModal() { document.getElementById('exportModal').classList.remove('show'); }
+
+function exportCSV() {
+    const headers = ['Name','Reddit','Email','Phone','State','City','Boat Make','Model','Year','Length','MFD','FLIR','Starlink','Score','Tier','Source','Contacted By','Last Contact Date','Notes'];
+    const rows = filteredData.map(b => [
+        b.name, b.reddit_username, b.email, b.phone, b.state, b.city,
+        b.boat_brand, b.boat_model, b.boat_year, b.boat_size_feet, (b.mfd_brand||""),
+        (b.has_flir||false) ? 'Yes' : 'No', (b.has_starlink||false) ? 'Yes' : 'No',
+        (b.total_score||0), (b.tier||""), b.source, (b.contacted_by||""), (b.last_contacted||""),
+        (b.notes || '').replace(/,/g, ';')
+    ]);
+
+    let csv = headers.join(',') + '\n';
+    rows.forEach(r => { csv += r.map(v => `"${v || ''}"`).join(',') + '\n'; });
+
+    downloadFile(csv, 'boater_intelligence.csv', 'text/csv');
+    closeExportModal();
+}
+
+function exportJSON() {
+    const data = JSON.stringify(filteredData, null, 2);
+    downloadFile(data, 'boater_intelligence.json', 'application/json');
+    closeExportModal();
+}
+
+function downloadFile(content, filename, type) {
+    const blob = new Blob([content], { type });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+}
+
+function escapeHtml(text) {
+    const d = document.createElement('div');
+    d.textContent = text;
+    return d.innerHTML;
+}
+
+function debounce(fn, ms) {
+    let t;
+    return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
+}
+
+// Init
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</div><!-- end mainContent -->
+</body>
+</html>
